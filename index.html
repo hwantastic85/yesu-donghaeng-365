@@ -109,7 +109,18 @@ button{cursor:pointer;background:none;border:0}
 .cd.today{background:var(--paper)}
 .cd.sel{box-shadow:inset 0 0 0 2.5px var(--c)}
 @media(max-width:380px){.cd .n{font-size:21px}.bigm{font-size:76px}.wk b{font-size:15px}.ctop{grid-template-columns:96px 1fr 96px}.ctop .mini{width:96px;font-size:7px}.cal .theme{font-size:15.5px;padding:9px 12px}}
+@media(max-width:430px){.ctop{grid-template-columns:96px minmax(0,1fr) 96px;gap:4px}.ctop .mini{width:96px;font-size:7px}.cnav{gap:5px}.cnav .cyr{font-size:10px;letter-spacing:.02em}}
 .hidden{display:none!important}
+.wait{text-align:center;padding:34px 0 8px}
+.wait .wt{font-size:20px;font-weight:800;letter-spacing:-.03em;line-height:1.4;color:var(--c);background:var(--paper);border:1.5px solid var(--rule);border-radius:10px;padding:14px 12px;word-break:keep-all}
+.wait .wl{font-size:11px;font-weight:700;letter-spacing:.12em;color:#222;margin:30px 0 10px}
+.cdn{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cdn div{border:1.5px solid #333;border-radius:8px;padding:12px 0 8px}
+.cdn b{display:block;font-family:'Times New Roman',Times,'Noto Serif KR',serif;font-variant-numeric:lining-nums tabular-nums;font-size:44px;font-weight:400;line-height:1;color:var(--c)}
+.cdn small{display:block;font-size:12px;font-weight:800;margin-top:6px;color:#333}
+.wait .home{display:inline-flex;margin-top:28px;font-size:14px;font-weight:700;padding:11px 22px;border-radius:999px;background:var(--paper);border:1.3px solid var(--rule);color:var(--c)}
+.cd.lock{cursor:default}.cd.lock .n,.cd.lock .l{opacity:.38}
+@media(max-width:380px){.cdn b{font-size:36px}.wait .wt{font-size:18px}}
 .small{text-align:center;margin-top:30px}
 .hanja{font-family:'Nanum Myeongjo','Noto Serif KR','Noto Serif CJK KR','Songti SC',serif;font-size:22px;font-weight:700;letter-spacing:.5em;padding-left:.5em;color:var(--c)}
 </style>
@@ -119,6 +130,13 @@ button{cursor:pointer;background:none;border:0}
   <div class="top"><div class="brand">예수동행, 365</div>
     <div class="tabs"><button id="tToday" class="on">오늘</button><button id="tCal">달력</button></div></div>
   <div class="preview hidden" id="preview"></div>
+
+  <section id="wait" class="wait hidden">
+    <div class="wt">2027년 1월 1일부터 시작합니다.</div>
+    <div class="wl">COUNTDOWN</div>
+    <div class="cdn"><div><b id="cdD">0</b><small>일</small></div><div><b id="cdH">00</b><small>시간</small></div><div><b id="cdM">00</b><small>분</small></div><div><b id="cdS">00</b><small>초</small></div></div>
+    <button class="home" id="addHome2" type="button">홈화면추가</button>
+  </section>
 
   <section id="day">
     <div class="dtop">
@@ -176,7 +194,9 @@ const $=id=>document.getElementById(id);
 const byDate=Object.fromEntries(DAYS.map((d,i)=>[d.date,i]));
 const kst=()=>{const o={};new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).forEach(p=>o[p.type]=p.value);return `${o.year}-${o.month}-${o.day}`};
 const now=()=>PREVIEW_DATE||kst();
-const open=d=>d>='2027-01-01'&&d<='2027-12-31';
+const open=d=>d>='2027-01-01'&&d<='2027-12-31'&&d<=now();
+const START=Date.parse('2027-01-01T00:00:00+09:00');
+const pre=()=>PREVIEW_DATE?PREVIEW_DATE<'2027-01-01':Date.now()<START;
 const cap=()=>{const n=now();return n<'2027-01-01'?'2027-01-01':n>'2027-12-31'?'2027-12-31':n};
 if(PREVIEW_DATE){$('preview').textContent='미리보기: '+PREVIEW_DATE+' 기준';$('preview').classList.remove('hidden')}
 let cur=cap(),month=+cur.slice(5,7);
@@ -202,7 +222,7 @@ function fitAll(){document.querySelectorAll('.row.fit').forEach(d=>{const sp=d.f
   while(sp.offsetWidth>w&&f>11.5){f-=.5;d.style.fontSize=f+'px'}
   if(sp.offsetWidth>w){d.style.whiteSpace='normal'}})}
 window.addEventListener('resize',()=>{document.querySelectorAll('.row.fit').forEach(d=>{d.style.fontSize='';d.style.whiteSpace=''});fitAll()});
-function page(p){$('day').classList.toggle('hidden',p!=='day');$('cal').classList.toggle('hidden',p!=='cal');$('tToday').classList.toggle('on',p==='day');$('tCal').classList.toggle('on',p==='cal');window.scrollTo(0,0)}
+function page(p){$('wait').classList.toggle('hidden',p!=='wait');$('day').classList.toggle('hidden',p!=='day');$('cal').classList.toggle('hidden',p!=='cal');$('tToday').classList.toggle('on',p==='day'||p==='wait');$('tCal').classList.toggle('on',p==='cal');window.scrollTo(0,0)}
 const MONF=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
 const p2=n=>String(n).padStart(2,'0');
 const LF=(()=>{try{return new Intl.DateTimeFormat('ko-KR-u-ca-dangi',{timeZone:'UTC',month:'numeric',day:'numeric'})}catch(e){return null}})();
@@ -227,13 +247,12 @@ function cal(){
     if(k<1||k>n){b.classList.add('out');num=k<1?pn+k:k-n;b.disabled=true}
     else{const d=`${y}-${p2(month)}-${p2(k)}`,md=d.slice(5),x=DAYS[byDate[d]];
       if(HOL[md]){b.classList.add('hol');lab=HOL[md]}else{const l=lun(y,month,k);if(l)lab=l[0]+'.'+l[1]}
-      b.title=x?x.title:'';if(d===cur)b.classList.add('sel');if(d===cap())b.classList.add('today');
-      if(open(d))b.onclick=()=>show(d);else b.disabled=true}
+      b.title=x?x.title:'';if(open(d)){if(d===cur)b.classList.add('sel');if(d===cap())b.classList.add('today');b.onclick=()=>show(d)}else{b.disabled=true;b.classList.add('lock')}}
     const s=document.createElement('span');s.className='n';s.textContent=num;b.append(s);
     if(lab){const t=document.createElement('span');t.className='l';t.textContent=lab;b.append(t)}
     g.append(b)}
 }
-$('tToday').onclick=()=>show(cap()); $('tCal').onclick=()=>{month=+cur.slice(5,7);cal();page('cal')};
+$('tToday').onclick=()=>{if(pre()){color(1);page('wait')}else show(cap())}; $('tCal').onclick=()=>{month=+cur.slice(5,7);cal();page('cal')};
 $('pm').onclick=()=>{if(month>1){month--;cal()}}; $('nm').onclick=()=>{if(month<12){month++;cal()}};
 $('prev').onclick=()=>{const i=byDate[cur];if(i>0)show(DAYS[i-1].date)}; $('next').onclick=()=>{const i=byDate[cur];if(i<DAYS.length-1)show(DAYS[i+1].date)};
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2000)}
@@ -245,7 +264,12 @@ $('share').onclick=async()=>{const x=DAYS[byDate[cur]],m=+cur.slice(5,7),d=+cur.
 $('addHome').onclick=()=>$('homeModal').classList.remove('hidden');
 $('hmOk').onclick=()=>$('homeModal').classList.add('hidden');
 $('homeModal').onclick=e=>{if(e.target.id==='homeModal')$('homeModal').classList.add('hidden')};
-cal();page('cal'); // 처음 열면 이번 달 달력 (2027년 전에는 1월)
+$('addHome2').onclick=()=>$('homeModal').classList.remove('hidden');
+function tick(){const ms=Math.max(0,START-Date.now()),s=Math.floor(ms/1000);
+  $('cdD').textContent=Math.floor(s/86400);$('cdH').textContent=p2(Math.floor(s%86400/3600));$('cdM').textContent=p2(Math.floor(s%3600/60));$('cdS').textContent=p2(s%60);
+  if(ms<=0&&!PREVIEW_DATE){clearInterval(tick.t);location.reload()}}
+if(pre()){color(1);tick();tick.t=setInterval(tick,1000);page('wait')} // 2027년 전: 카운트다운
+else{cal();page('cal')} // 2027년부터: 이번 달 달력, 오늘까지만 열림
 })();
 </script>
 </body>
